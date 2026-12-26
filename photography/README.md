@@ -34,3 +34,24 @@ The integration test passes synthetic 12-, 14- and 16-bit frames through
 hdr_fused with identity geometry and known row timing. It checks frequency
 selection and corrected strip averages at 100, 120 and 600 Hz. Nonidentity
 lens correction changes row coordinates and needs separate validation.
+
+## Low-light decisions
+
+The prototype treats confidence below 0.35 as missing. From 0.35 to below
+0.75 it widens the focus tolerance by 0.35 units and requires 80 ms of
+same-direction evidence. Strong reversals and large jumps from lock require
+40 ms. Both gates require at least two samples. Contributions are capped at
+50 ms each and gaps above 120 ms restart the evidence window. Alternating
+directions can hold indefinitely. Reset the state on subject change.
+Calibrate these provisional thresholds on lens-specific traces before field use.
+
+For manual focus, feed focus_score a fixed linear luminance patch and a noise
+estimate in the same units. Display score relative to peak only when peak is
+positive. Reset ManualFocus when changing the patch, subject or magnification.
+A low score is not a focus confirmation.
+
+In aperture priority, pass the unmodified metered exposure to plan_aperture
+each frame. Three consecutive detections must agree. Keep a valid metered
+setting unless the candidate reduces predicted modulation by at least 0.05.
+When evidence or feasible settings are missing, return control to metering.
+Only use residual as a prediction after lock with valid exposure inputs.

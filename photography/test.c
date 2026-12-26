@@ -37,6 +37,16 @@ int main(void) {
     e=choose_time(m,.002,100,3200,100,t,4);
     assert(e.seconds==.002 && e.residual>.9);
     assert(!choose_time(m,.001,100,800,100,t,4).seconds);
+    FlickerLock lock={0};
+    FrameBand strong={600,{.confidence=.99}};
+    for(int i=0;i<2;i++)
+        assert(plan_aperture(&lock,strong,m,.002,100,3200,t,4).seconds==m.seconds);
+    assert(plan_aperture(&lock,strong,m,.002,100,3200,t,4).seconds==t[2]);
+    assert(plan_aperture(&lock,(FrameBand){0},m,.002,100,3200,t,4).seconds==m.seconds);
+    assert(!lock.frames);
+    strong.hz=100;
+    for(int i=0;i<4;i++)
+        assert(plan_aperture(&lock,strong,m,.002,100,3200,t,4).seconds==m.seconds);
     Focus s={0};
     assert(focus_step(&s,2,.9,33)==TRACK);
     assert(focus_step(&s,.6,.9,33)==HOLD);
