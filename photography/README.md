@@ -137,3 +137,27 @@ and clang evaluates the STILL score on a black-subtracted 4x4 box average
 of the central 128x128 sensor pixels. This is a host proxy. It omits the
 camera's distortion mapping and uses different sampling. Compare only
 matched subjects, lighting, framing and capture settings.
+
+## Preview 12 combined HDR diagnostic
+
+The HDR-only selection on the tested card uses the combined FZM6 capture
+owner even without Hybrid Zoom enabled. Its normal build suppresses the
+standalone saved-shot telemetry. The score build publishes a single tagged
+word via PHD1 in place of a raw pointer. Read it with the updated host
+`usb/modules.py --still-score` after a full-size HDR capture. The scope count
+is a callback count, not a shot ID. The value comes from the Bayer stage,
+not the final file writer. It can remain unchanged on unsupported paths.
+The metric does not operate the lens or perform flicker correction.
+
+Reproduce the candidate on the tested Mac using the same compiler:
+
+    nm=$(xcrun --find llvm-nm)
+    python3 hdr/build_hdr_plugin.py --out /tmp/stock --quality-modes --geometry-diagnostic --photo-zoom --nm "$nm"
+    python3 hdr/build_hdr_plugin.py --out /tmp/score --quality-modes --geometry-diagnostic --photo-zoom --still-score --nm "$nm"
+    python3 photography/prepare_card.py /path/to/backup/FPLBOTH.BIN /tmp/stock/fpl_hdr.fpm /tmp/score/fpl_hdr_score.fpm /tmp/FPLBOTH-score.BIN
+
+The local packager accepts only the pinned card and two byte-identical builds.
+The score profile optimizes the HDR metadata mux for size. The packager pads
+the module image before its relocation records to keep the resident layout
+unchanged. Roll back by restoring the backed-up FPLBOTH.BIN with the camera
+powered off and the SD card in a reader. Eject before returning it to the camera.

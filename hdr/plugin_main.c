@@ -35,7 +35,9 @@ static bool g_fused_grid;
 #ifdef FPL_STILL_SCORE
 #include "score_filename.h"
 extern uint32_t fpl_still_score(void *grid);
+#ifndef FPL_HDR_PHOTO_ZOOM
 static uint32_t g_still_score;
+#endif
 #endif
 #include "capture_geometry.h"
 static struct fpl_hdr_capture_geometry g_source_geometry;
@@ -1026,7 +1028,7 @@ static void cb_bayer_window(uint32_t object, uint32_t engine, uint32_t strip)
     g_geometry_shot.source_sequence = ++g_geometry_sequence;
 #endif
     g_geometry_shot.source_read = 1u;
-#ifdef FPL_STILL_SCORE
+#if defined(FPL_STILL_SCORE) && !defined(FPL_HDR_PHOTO_ZOOM)
     g_still_score = 65535u;
 #endif
     g_bayer_job.out_w = geometry.source_width;
@@ -1056,8 +1058,14 @@ static void cb_bayer_window(uint32_t object, uint32_t engine, uint32_t strip)
     if (g_fused_grid || fpl_hdr_call_preserving_vfp(to_cached_fn(vfp_read_bayer_hires), &g_bayer_job))
         g_geometry_shot.source_read = 2u;
 #ifdef FPL_STILL_SCORE
-    g_still_score = g_fused_grid ?
+    const uint32_t score = g_fused_grid ?
         fpl_hdr_call_preserving_vfp(to_cached_fn(fpl_still_score), j->hdr_u16) : 65535u;
+#ifdef FPL_HDR_PHOTO_ZOOM
+    /* PHD1 word 19 previously echoed the raw pointer. Publish atomically. */
+    fpl_plugin_diag[12] = 0xf3460000u | score;
+#else
+    g_still_score = score;
+#endif
 #endif
 #ifdef FPL_HDR_TELEMETRY
     g_hdr_us = fw_micros() - started;
@@ -1962,7 +1970,11 @@ static void cb_bayer_submit(uint32_t req, uint32_t u1, uint32_t u2)
                 uint32_t oy = ((raw_h - out_h) / 2u) & ~1u;
                 g_full_w = out_w;
                 g_full_h = out_h;
+#if defined(FPL_STILL_SCORE) && defined(FPL_HDR_PHOTO_ZOOM)
+                fpl_plugin_diag[12] = 0xf346ffffu;
+#else
                 fpl_plugin_diag[12] = raw_cpu;
+#endif
                 fpl_plugin_diag[13] = out_w | (out_h << 16);
                 fpl_plugin_diag[14] = raw_w | (raw_fmt << 16);
                 fpl_plugin_diag[15] = raw_h;

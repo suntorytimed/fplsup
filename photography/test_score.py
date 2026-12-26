@@ -36,3 +36,17 @@ print('PASS: still USB score, missing score and stock module')
 alternate = Snapshot(2048)
 struct.pack_into("<I", alternate.data, 696+9*4, 0x80000000 | 897)
 assert modules.still_score_report(alternate)["filename"] == "_SDI0897.JPG"
+combined = Snapshot(2048)
+combined.data[976:980] = b'PHD1'
+struct.pack_into('<I',combined.data,1012,18)
+struct.pack_into('<I',combined.data,1040,0xf3460400)
+assert modules.still_score_report(combined)=={'scope_calls':18,'center_sharpness':.25}
+struct.pack_into('<I',combined.data,1040,0xf346ffff)
+assert modules.still_score_report(combined)['center_sharpness'] is None
+struct.pack_into('<I',combined.data,1040,0x53460000)
+try:
+    modules.still_score_report(combined)
+except RuntimeError:
+    pass
+else:
+    raise AssertionError('stock pointer accepted as score')

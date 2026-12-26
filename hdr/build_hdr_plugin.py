@@ -145,8 +145,8 @@ def build_variant(name: str, out_dir: Path, probe_only: bool, compiler: str, nm_
     # 1. Soft-float hook & runtime sources
     plugin_flags = SOFT_FLAGS + (("-DFPL_HDR_PROBE_ONLY",) if probe_only else ())
     if still_score:
-        if probe_only or photo_zoom or not (geometry_diagnostic and quality_modes):
-            raise ValueError("Still score needs the standalone quality/geometry profile")
+        if probe_only or not (geometry_diagnostic and quality_modes):
+            raise ValueError("Still score needs the quality/geometry profile")
         plugin_flags += ("-DFPL_STILL_SCORE",)
         meter = obj_dir / "still.o"
         subprocess.run([compiler, *NEON_FLAGS, "-fno-math-errno", "-c",
@@ -209,7 +209,9 @@ def build_variant(name: str, out_dir: Path, probe_only: bool, compiler: str, nm_
     if not probe_only:
         for src in ("uhdr_gainmap.c", "uhdr_jpeg_enc.c", "uhdr_mux.c"):
             obj = obj_dir / (Path(src).stem + ".o")
-            subprocess.run([compiler, *NEON_FLAGS, *(("-DFPL_EXTERNAL_FEATURES",) if photo_zoom else ()), "-c", str(hdr_dir / src),
+            subprocess.run([compiler, *NEON_FLAGS, *(("-DFPL_EXTERNAL_FEATURES",) if photo_zoom else ()),
+                            *(("-Oz",) if photo_zoom and still_score and src == "uhdr_mux.c" else ()),
+                            "-c", str(hdr_dir / src),
                             "-o", str(obj)], check=True)
             check_no_aeabi_float_or_div(obj, nm_bin)
             objects.append(obj)

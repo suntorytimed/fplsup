@@ -333,14 +333,28 @@ def decode_hdr_geometry(data):
 
 
 def still_score_report(link):
-    report = hdr_geometry_report(link)
+    windows = diagnostic_windows(link)
+    if len(windows) == 4 and windows[-1][1] == 1156:
+        base = windows[-1][0]
+        if read_span(link, CMD_READ_WINDOW, base, 4) != b"ULG1":
+            raise RuntimeError("Unknown event report")
+        start = base + HDR_GEOMETRY_OFFSET + HDR_GEOMETRY_SIZES[4]
+        if read_span(link, CMD_READ_WINDOW, start + 12, 4) == b"PHD1":
+            packed, = struct.unpack("<I", read_span(link, CMD_READ_WINDOW, start + 76, 4))
+            if packed >> 16 != 0xf346:
+                raise RuntimeError("No combined score yet. Check module and take a full-size HDR shot")
+            q = packed & 65535
+            scope, = struct.unpack("<I", read_span(link, CMD_READ_WINDOW, start + 48, 4))
+            return {"scope_calls": scope, "center_sharpness": None if q == 65535 else q / 4096}
+    report = hdr_geometry_report(link, windows)
     if "center_sharpness" not in report:
         raise RuntimeError("No saved capture from the still-score module")
     return {k: report[k] for k in ("filename", "publication", "center_sharpness")}
 
 
-def hdr_geometry_report(link):
-    windows = diagnostic_windows(link)
+def hdr_geometry_report(link, windows=None):
+    if windows is None:
+        windows = diagnostic_windows(link)
     base, size = windows[-1]
     # v4 may be followed by the 192-byte photo zoom extension.
     report_size = size - HDR_GEOMETRY_OFFSET
