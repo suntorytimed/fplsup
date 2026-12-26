@@ -127,3 +127,13 @@ firmware and LUT inputs. Requires HDR and developer USB. The HDR owner
 starts separately from the display module. Do not stop or replace the
 display module to update the HDR owner. The stock v4 capture report is
 available through `usb/modules.py --hdr-geometry` without the new score.
+
+## Read-only checks on camera files
+
+Run `python3 photography/check_pair.py /Volumes/Untitled/DCIM` with Pillow
+to inspect the two most recent JPEGs and decode secondary HDR images.
+On macOS, `python3 photography/score_dng.py FILE.DNG` with rawpy, NumPy
+and clang evaluates the STILL score on a black-subtracted 4x4 box average
+of the central 128x128 sensor pixels. This is a host proxy. It omits the
+camera's distortion mapping and uses different sampling. Compare only
+matched subjects, lighting, framing and capture settings.
