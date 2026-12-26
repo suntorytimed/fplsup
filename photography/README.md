@@ -1,0 +1,36 @@
+# fpLSup photography experiments
+
+Host tests from the checkout root
+
+    ./photography/test.sh
+
+Target upstream kxms/fplsup bbec3840826d9f4307d343eefd83ee626416ba70.
+No camera module is built. Keep off the working card.
+
+Use uniform linear samples per color plane with calibrated time between sampled rows.
+The fit assumes sinusoidal light and at least two cycles. Periodic textures can fool it.
+Validate across frames and regions before using on photographs. Phase is in radians
+relative to the first sampled row. Do not apply directly to gamma-encoded JPEG data.
+Exposure selection assumes continuous Auto ISO, fixed aperture and a supplied list
+of supported times. Zero seconds means no feasible candidate. Residual is relative
+modulation, not an estimate of absolute scene brightness.
+
+Focus state starts zeroed per subject. Supply elapsed milliseconds, normalized
+confidence and error in defocus tolerance units. The 180 ms hold and thresholds
+are provisional. Compare direction reversals, keeper rate and reacquisition delay
+with matched stock low-light runs. No PDAF or CDAF measurements are assumed.
+
+For each linear color plane, pass left, middle and right strips to analyze_frame.
+Each strip starts at the same sensor row. Require the same winning frequency,
+modulation no greater than 25%, and normalized coefficient vectors within 0.025.
+Use the returned normalized model with correct_row only when hz is nonzero.
+Common horizontal textures can still mimic lighting across all three strips.
+Validate on multiple frames before enabling automatic camera operation.
+
+REACQUIRE is a one-shot event per low-confidence interval. HOLD after that
+event means no new command while the existing search continues.
+
+The integration test passes synthetic 12-, 14- and 16-bit frames through
+hdr_fused with identity geometry and known row timing. It checks frequency
+selection and corrected strip averages at 100, 120 and 600 Hz. Nonidentity
+lens correction changes row coordinates and needs separate validation.
