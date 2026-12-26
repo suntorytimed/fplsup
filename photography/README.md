@@ -161,3 +161,25 @@ The score profile optimizes the HDR metadata mux for size. The packager pads
 the module image before its relocation records to keep the resident layout
 unchanged. Roll back by restoring the backed-up FPLBOTH.BIN with the camera
 powered off and the SD card in a reader. Eject before returning it to the camera.
+
+## Native lens telemetry on macOS
+
+Use native Camera Control with the fpLSup developer USB interface inactive.
+The camera should appear as a PTP camera (interface class 6). Use a spare
+ordinary card and an electronic focus lens. Close other tethering apps.
+
+    swiftc photography/lens.swift -o /tmp/fpl-lens
+    /tmp/fpl-lens
+    /tmp/fpl-lens --af > /tmp/af.csv && python3 photography/lens_trace.py < /tmp/af.csv
+
+The default samples position five times. The explicit --af option starts
+native autofocus for about two seconds, reads position, requests AF stop
+and closes the gimbal session. Keep the camera connected until it exits.
+No image capture, direct motor target, remote ConfigApi or mode write is sent.
+Protocol reference: https://github.com/ijigen/sigma-fp-bridge/blob/510a5d4/docs/PROTOCOL.md
+
+CSV contains time since the AF request in seconds and lens-specific motor
+units, with a pre-request position at zero. The analyzer ignores changes
+under 10 units relative to the last accepted position. Motion timestamps
+are host observation times, not confirmation of optical focus. The remote
+AF request does not report whether it uses AF-C, PDAF or CDAF.
