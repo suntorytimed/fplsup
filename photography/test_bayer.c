@@ -1,3 +1,4 @@
+#include "../hdr/score_filename.h"
 #include "../hdr/fused_bayer.h"
 #include "photo.h"
 #include <assert.h>
@@ -8,6 +9,10 @@
    Identity geometry only. Four sensor lines per output row. */
 extern uint32_t fpl_still_score(void *);
 int main(void) {
+    assert(score_filename("DCIM/100SIGMA/_SDI0897.JPG")==0x80000381u);
+    assert(score_filename("SDIM0001.JPG")==1);
+    assert(score_filename("_SDI12A4.JPG")==UINT32_MAX);
+    assert(score_filename("bad")==UINT32_MAX);
     static uint16_t full[1584][2384];
     assert(fpl_still_score(full)==65535);
     double patch[32*32];

@@ -32,3 +32,7 @@ except RuntimeError:
 else:
     raise AssertionError('stock diagnostic accepted')
 print('PASS: still USB score, missing score and stock module')
+
+alternate = Snapshot(2048)
+struct.pack_into("<I", alternate.data, 696+9*4, 0x80000000 | 897)
+assert modules.still_score_report(alternate)["filename"] == "_SDI0897.JPG"

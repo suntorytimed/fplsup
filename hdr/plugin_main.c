@@ -33,6 +33,7 @@ extern uint64_t fpl_hdr_writer_original(uint32_t save_obj, uint32_t arg1);
 #include "fused_bayer.h"
 static bool g_fused_grid;
 #ifdef FPL_STILL_SCORE
+#include "score_filename.h"
 extern uint32_t fpl_still_score(void *grid);
 static uint32_t g_still_score;
 #endif
@@ -777,6 +778,9 @@ static uint32_t geometry_jpeg_number(const char *filename)
         !report->sequence[FPL_GEOMETRY_GAIN] || report->jpeg_id != g_expected_jpeg_buf ||
         !filename || !valid_ram_ptr((uint32_t)(uintptr_t)filename, 256u))
         return UINT32_MAX;
+#ifdef FPL_STILL_SCORE
+    return score_filename(filename);
+#else
     size_t length = 0;
     while (length < 256u && filename[length])
         ++length;
@@ -792,6 +796,7 @@ static uint32_t geometry_jpeg_number(const char *filename)
         number = 10u * number + (uint32_t)(name[i] - '0');
     }
     return number;
+#endif
 }
 
 static void geometry_jpeg_saved(uint32_t file_number)

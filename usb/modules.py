@@ -271,7 +271,11 @@ def decode_hdr_geometry(data):
     if native_phase == 0xEE:
         return {"state": "installation-failed", "detail": native_detail}
     if phase in (0, 1):
-        return {"state": "ready" if phase == 1 and native_phase == 1 else "loading"}
+        state = {"state": "ready" if phase == 1 and native_phase == 1 else "loading"}
+        if version == 4 and native_detail >> 16 == 0x4851:
+            state["last_mode"] = {0: "stock", 1: "DNG+H", 2: "HDR"}.get(native_detail & 255, "unknown")
+            state["scope_calls"] = struct.unpack_from("<I", data, 12)[0]
+        return state
     if phase != 2:
         raise ValueError("Unexpected HDR geometry snapshot state")
 
@@ -288,14 +292,19 @@ def decode_hdr_geometry(data):
         errors.append("A complete A/B submission was not observed before gain")
     if not w or not h or x + w > sizes[0] or y + h > sizes[1]:
         errors.append("Unexpected native JPEG crop")
-    if words[9] > 9999:
+    number = words[9]
+    prefix = "SDIM"
+    if version == 4 and words[4] == 0x31534650 and number & 0x80000000:
+        prefix = "_SDI"
+        number &= 0x7fffffff
+    if number > 9999:
         errors.append("Unexpected saved JPEG number")
     report = {
         "state": "saved",
         "mode": modes.get(words[6], "unknown"),
         "tables_available_before_gain": not errors,
         "errors": errors,
-        "filename": f"SDIM{words[9]:04d}.JPG",
+        "filename": f"{prefix}{number:04d}.JPG",
         "sequence": dict(zip(("begin", "table_a", "table_b", "bayer", "before_gain", "jpeg_writer"),
                              (begin, a, b, bayer, gain, writer))),
         "jpeg_size": list(sizes[:2]),
