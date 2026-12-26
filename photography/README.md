@@ -92,3 +92,30 @@ profiles, then exercises the softfp calling convention under emulation.
 Tests assume VFP enabled. They do not establish which task can use VFP on
 camera, expose AF measurements, or send commands to a lens. The object files
 are temporary and are not loadable fpLSup modules.
+
+## CINE versus STILL sharpness
+
+On macOS, `./photography/live.sh` selects the named Sigma UVC device with
+FFmpeg, measures the center 128 by 128 patch and prints CSV without storing
+images. Defaults to 90 frames at 29.97 fps. This CINE measurement assumes
+approximate gamma 2.2 and zero noise compensation. Movement, noise and
+processing affect it. Do not infer defocus direction or STILL AF-C from it.
+
+For a separate experimental STILL capture diagnostic, build from the root:
+
+    python3 hdr/build_hdr_plugin.py --out /tmp/score --quality-modes --geometry-diagnostic --still-score --nm /usr/bin/nm
+    python3 photography/test_still_arm.py /tmp/score/obj_fpl_hdr_score/still.o
+    python3 photography/test_score.py
+
+This produces a standalone FPM1 HDR variant for integration testing. It is
+not an SD card package. Do not replace HDR.BIN with the FPM or run two HDR
+owners. The default HDR build is unchanged. The opt-in profile repurposes
+developer diagnostic words 18 and 19 for PFS1 and a packed sequence/score.
+On a compatible resident with this variant active, use
+`python3 usb/modules.py --still-score` in Camera Control after an HDR shot.
+Only a new sequence indicates a new measurement. Shots bypassing the
+geometry callback can leave the previous result. A null result means no
+usable fused grid or a black patch. The score is a Q12 brightness-normalized
+gradient RMS on the center 32 by 32 of the 2384 by 1584 Bayer-derived grid.
+It does not drive the lens, change image samples or measure PDAF confidence.
+Hardware timing and the complete on-camera capture path remain unverified.

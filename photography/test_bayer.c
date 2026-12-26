@@ -6,7 +6,18 @@
 
 /* Exercise the same black subtraction and sampling as the HDR preview.
    Identity geometry only. Four sensor lines per output row. */
+extern uint32_t fpl_still_score(void *);
 int main(void) {
+    static uint16_t full[1584][2384];
+    assert(fpl_still_score(full)==65535);
+    double patch[32*32];
+    for(int y=0;y<32;y++) for(int x=0;x<32;x++) {
+        patch[y*32+x]=full[776+y][1176+x]=1000+100*(x%2)+30*(y%2);
+    }
+    ManualFocus mf={0};
+    double ref=focus_score(&mf,patch,32,32,0);
+    assert(fpl_still_score(full)==(unsigned)lround(ref*4096));
+    assert(full[776][1176]==1000);
     enum { W=96,H=1024, X=W/4,Y=H/4 };
     static uint8_t raw[2*W*H];
     uint16_t grid[X*Y];

@@ -316,6 +316,24 @@ def decode_hdr_geometry(data):
     return report
 
 
+def still_score_report(link):
+    windows = diagnostic_windows(link)
+    if len(windows) != 4:
+        raise RuntimeError("No running module snapshot")
+    base, size = windows[-1]
+    if size < 656 or read_span(link, CMD_READ_WINDOW, base, 4) != b"ULG1":
+        raise RuntimeError("Missing event snapshot")
+    start = base + 132 * 4
+    if read_span(link, CMD_READ_WINDOW, start, 4) != b"FHMD":
+        raise RuntimeError("No module diagnostic header")
+    tag, packed = struct.unpack("<4sI", read_span(link, CMD_READ_WINDOW, start+72, 8))
+    if tag != b"PFS1":
+        raise RuntimeError("No scored capture from the still-score module")
+    q = packed & 65535
+    return {"sequence_mod_65536": packed >> 16,
+            "center_sharpness": None if q == 65535 else q / 4096}
+
+
 def hdr_geometry_report(link):
     windows = diagnostic_windows(link)
     base, size = windows[-1]
@@ -564,6 +582,8 @@ def main():
                         help="Read plugin status, live GUI page and display diagnostics as JSON")
     action.add_argument("--boot-timing", action="store_true",
                         help="Read the resident startup phases over USB")
+    action.add_argument("--still-score", action="store_true",
+                        help="Read the last reported HDR center score")
     action.add_argument("--hdr-geometry", action="store_true",
                         help="Read the Fine single-HDR geometry diagnostic")
     action.add_argument("--display-report", action="store_true",
@@ -626,6 +646,9 @@ def main():
                 return
             if args.boot_timing:
                 print(json.dumps(boot_timing_report(link), indent=2))
+                return
+            if args.still_score:
+                print(json.dumps(still_score_report(link)))
                 return
             if args.hdr_geometry:
                 print(json.dumps(hdr_geometry_report(link), indent=2))

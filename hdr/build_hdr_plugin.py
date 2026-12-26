@@ -135,7 +135,7 @@ def verify_photo_flow_callbacks(plugin_object: Path, objdump: Path, preprocessed
 
 def build_variant(name: str, out_dir: Path, probe_only: bool, compiler: str, nm_bin: str,
                   quality_modes: bool = False, geometry_diagnostic: bool = False,
-                  photo_zoom: bool = False) -> dict:
+                  photo_zoom: bool = False, still_score: bool = False) -> dict:
     hdr_dir = Path(__file__).resolve().parent
     obj_dir = out_dir / f"obj_{name}"
     obj_dir.mkdir(parents=True, exist_ok=True)
@@ -144,6 +144,15 @@ def build_variant(name: str, out_dir: Path, probe_only: bool, compiler: str, nm_
 
     # 1. Soft-float hook & runtime sources
     plugin_flags = SOFT_FLAGS + (("-DFPL_HDR_PROBE_ONLY",) if probe_only else ())
+    if still_score:
+        if probe_only or photo_zoom or not (geometry_diagnostic and quality_modes):
+            raise ValueError("Still score needs the standalone quality/geometry profile")
+        plugin_flags += ("-DFPL_STILL_SCORE",)
+        meter = obj_dir / "still.o"
+        subprocess.run([compiler, *NEON_FLAGS, "-fno-math-errno", "-c",
+                        str(ROOT / "photography/still.c"), "-o", str(meter)], check=True)
+        check_no_aeabi_float_or_div(meter, nm_bin)
+        objects.append(meter)
     if photo_zoom:
         if probe_only or not quality_modes or not geometry_diagnostic:
             raise ValueError("Photo zoom requires one full HDR quality/geometry owner")
@@ -245,6 +254,7 @@ def build_variant(name: str, out_dir: Path, probe_only: bool, compiler: str, nm_
         "quality_modes": quality_modes,
         "geometry_diagnostic": geometry_diagnostic,
         "photo_zoom": photo_zoom,
+        **({"still_score": True} if still_score else {}),
         **({"combined_capture_contract": combined_contract} if combined_contract else {}),
     }
     (out_dir / f"{name}.build.json").write_text(json.dumps(report, indent=2) + "\n")
@@ -262,6 +272,8 @@ def main() -> None:
                         help="Align HDR and DNG+H gain maps and report the native JPEG settings")
     parser.add_argument("--photo-zoom", action="store_true",
                         help="Combine photo hybrid zoom with HDR in one quality/geometry owner")
+    parser.add_argument("--still-score", action="store_true",
+                        help="Measure the center patch on supported fused still captures")
     args = parser.parse_args()
     if args.geometry_diagnostic and not args.quality_modes:
         parser.error("--geometry-diagnostic requires --quality-modes")
@@ -270,8 +282,8 @@ def main() -> None:
 
     args.out.mkdir(parents=True, exist_ok=True)
     probe = None if args.photo_zoom else build_variant("fpl_hdr_probe", args.out, True, args.compiler, args.nm)
-    full = build_variant("fpl_hdr", args.out, False, args.compiler, args.nm,
-                         args.quality_modes, args.geometry_diagnostic, photo_zoom=args.photo_zoom)
+    full = build_variant("fpl_hdr_score" if args.still_score else "fpl_hdr", args.out, False, args.compiler, args.nm,
+                         args.quality_modes, args.geometry_diagnostic, photo_zoom=args.photo_zoom, still_score=args.still_score)
     print(json.dumps({"probe": probe, "uhdr": full}, indent=2))
 
 
