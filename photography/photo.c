@@ -70,7 +70,10 @@ Action focus_step(Focus *s,double error,double confidence,unsigned ms) {
     int dir=error>0?1:-1;
     int weak=confidence<.75;
     double threshold=(s->stable?1.4:.75)+(weak?.35:0);
-    if (fabs(error)<threshold) {
+    /* Persistent drift outside tolerance must eventually break lock,
+       even inside the extra low-confidence margin. */
+    int drift=s->stable && weak && fabs(error)>=1.4 && fabs(error)<threshold;
+    if (!drift && fabs(error)<threshold) {
         s->pending=0;
         s->stable=1;
         s->lost=0;
@@ -79,14 +82,14 @@ Action focus_step(Focus *s,double error,double confidence,unsigned ms) {
     /* Reject sudden reversals and transient background grabs after lock.
        Strong evidence still acquires immediately on a new subject. */
     int reversal=s->direction && s->direction!=dir;
-    unsigned required=weak?80:(reversal || (s->stable && fabs(error)>3)?40:0);
+    unsigned required=drift?150:weak?80:(reversal || (s->stable && fabs(error)>3)?40:0);
     if (s->pending!=dir || ms>120) {
         s->pending=dir;
         s->samples=0;
         s->evidence_ms=0;
     }
     if (s->samples<3) s->samples++;
-    if (s->evidence_ms<80) s->evidence_ms+=ms>50?50:ms;
+    if (s->evidence_ms<150) s->evidence_ms+=ms>50?50:ms;
     if (required && (s->samples<2 || s->evidence_ms<required)) return HOLD;
     s->direction=dir;
     s->lost=s->stable=0;

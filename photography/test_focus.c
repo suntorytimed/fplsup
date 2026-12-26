@@ -27,6 +27,11 @@ int main(void) {
         } while(focus_step(&s,-2,.42,dt)==HOLD);
         assert(elapsed>=80 && elapsed<80+dt);
     }
+    s=(Focus){0};
+    assert(focus_step(&s,0,.6,33)==HOLD);
+    for(int i=0;i<30;i++) assert(focus_step(&s,i%2?1.6:-1.6,.6,33)==HOLD);
+    for(int i=0;i<4;i++) assert(focus_step(&s,-1.6,.6,33)==HOLD);
+    assert(focus_step(&s,-1.6,.6,33)==TRACK);
     ManualFocus m={0};
     double patch[]={30,70,30,70};
     double sharp=focus_score(&m,patch,2,2,0);

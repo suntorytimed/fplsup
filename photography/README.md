@@ -55,3 +55,22 @@ each frame. Three consecutive detections must agree. Keep a valid metered
 setting unless the candidate reduces predicted modulation by at least 0.05.
 When evidence or feasible settings are missing, return control to metering.
 Only use residual as a prediction after lock with valid exposure inputs.
+
+## AF-C replay
+
+Run `./photography/compare.sh` in a checkout with commit b15b705 available.
+It compares the first host prototype with the working tree on synthetic
+30-frame sequences at 33 ms per frame. After lock, weak errors between
+1.4 and 1.75 tolerance units now need 150 ms of same-direction evidence.
+This lets slow drift break lock without following alternating noise.
+
+For a single subject trace, compile from the repository root:
+
+    cc -std=c11 photography/photo.c photography/replay.c -lm -o /tmp/fpl-replay
+    /tmp/fpl-replay < trace.csv
+
+Supply headerless rows of elapsed milliseconds, signed error in tolerance
+units and normalized confidence. Output fields are frames, track decisions,
+direction reversals, reacquisition requests and milliseconds to first track
+(zero if never). Replays do not model lens response. The baseline is the
+earlier prototype and cannot establish improvement over Sigma firmware.
