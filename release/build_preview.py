@@ -84,14 +84,19 @@ def display_module(work, firmware, upstream, features, hdr_menu_inputs=None, *, 
     return build / "display.fpm", quality
 
 
-def hdr_module(work):
+def hdr_module(work, still_score=False):
     build = work / "hdr-build"
     result = subprocess.run(
         [sys.executable, str(ROOT / "hdr" / "build_hdr_plugin.py"), "--out", str(build),
-         "--quality-modes", "--geometry-diagnostic"],
+         "--quality-modes", "--geometry-diagnostic",
+         "--nm", shutil.which("llvm-nm") or ("/opt/homebrew/opt/llvm/bin/llvm-nm"
+             if Path("/opt/homebrew/opt/llvm/bin/llvm-nm").exists() else "nm"),
+         *(["--still-score"] if still_score else [])],
         cwd=ROOT, check=True, capture_output=True, text=True,
     )
     info = json.loads(result.stdout)["uhdr"]
+    if bool(info.get("still_score")) != still_score:
+        raise ValueError("Unexpected HDR scoring profile")
     fpm = Path(info["fpm"])
     binary = fpm.read_bytes()
     if info["sha256"] != digest(binary) or not info.get("geometry_diagnostic"):
@@ -340,6 +345,8 @@ def build_selection(args):
             not isinstance(developer, bool) or
             not isinstance(adjustments, bool) or (adjustments and not lut)):
         raise ValueError("Invalid startup, display, LUT, Ultra HDR or developer tools selection")
+    if args.still_score and not (hdr and developer):
+        raise ValueError("--still-score requires an HDR selection with developer USB")
     if (features or hdr) and not args.upstream:
         raise ValueError("The selected display tools and HDR require --upstream")
     if hdr and not args.hdr_menu_inputs:
@@ -351,7 +358,7 @@ def build_selection(args):
         work = Path(directory)
         display = display_module(work, args.firmware, args.upstream, features,
                                  args.hdr_menu_inputs if hdr else None) if features or hdr else (None, None)
-        hdr_fpm = hdr_module(work) if hdr else None
+        hdr_fpm = hdr_module(work, args.still_score) if hdr else None
         card = compile_card(args, work, mode, lut_profile, features, display, hdr_boot=hdr_fpm)
         files = package_files(card, mode, lut_profile, features, developer, hdr=hdr,
                               hdr_strength_menu=hdr and bool(args.hdr_fpsup_menu))
@@ -461,7 +468,11 @@ def main():
     parser.add_argument("--lut-adjustments-offline", type=Path, nargs=6,
                         metavar=("SERVICES", "RUNTIME", "EMPTY_LIBRARY", "COLSHARE", "HOME_CARD", "MANAGER"),
                         help="Add downloads with per-LUT contrast, sharpness and saturation")
+    parser.add_argument("--still-score", action="store_true",
+                        help="Include the experimental STILL diagnostic in one HDR developer ZIP")
     args = parser.parse_args()
+    if args.still_score and not args.selection:
+        parser.error("--still-score requires --selection")
     if args.hdr_fpsup_menu and not args.hdr_menu_inputs:
         parser.error("--hdr-fpsup-menu requires --hdr-menu-inputs")
     if not args.selection and (args.hdr_menu_inputs or args.hdr_fpsup_menu):

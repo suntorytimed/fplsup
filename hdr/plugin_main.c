@@ -34,6 +34,7 @@ extern uint64_t fpl_hdr_writer_original(uint32_t save_obj, uint32_t arg1);
 static bool g_fused_grid;
 #ifdef FPL_STILL_SCORE
 extern uint32_t fpl_still_score(void *grid);
+static uint32_t g_still_score;
 #endif
 #include "capture_geometry.h"
 static struct fpl_hdr_capture_geometry g_source_geometry;
@@ -806,6 +807,11 @@ static void geometry_jpeg_saved(uint32_t file_number)
     size_t data_bytes = offsetof(struct fpl_hdr_geometry_report, publication_sequence) -
                         offsetof(struct fpl_hdr_geometry_report, frame);
     uhdr_memcpy(&report->frame, &g_geometry_shot.frame, data_bytes);
+#ifdef FPL_STILL_SCORE
+    /* Only the published diagnostic copy loses the two pointer fields. */
+    report->context = 0x31534650u; /* PFS1 */
+    report->task = g_geometry_shot.source_read == 2u ? g_still_score : 65535u;
+#endif
     atomic_store_explicit(&report->phase, FPL_GEOMETRY_SAVED, memory_order_relaxed);
     atomic_store_explicit(&report->publication_sequence, sequence + 2u, memory_order_release);
 }
@@ -1015,6 +1021,9 @@ static void cb_bayer_window(uint32_t object, uint32_t engine, uint32_t strip)
     g_geometry_shot.source_sequence = ++g_geometry_sequence;
 #endif
     g_geometry_shot.source_read = 1u;
+#ifdef FPL_STILL_SCORE
+    g_still_score = 65535u;
+#endif
     g_bayer_job.out_w = geometry.source_width;
     g_bayer_job.out_h = geometry.source_height;
     g_bayer_job.ox = geometry.source_x;
@@ -1042,11 +1051,8 @@ static void cb_bayer_window(uint32_t object, uint32_t engine, uint32_t strip)
     if (g_fused_grid || fpl_hdr_call_preserving_vfp(to_cached_fn(vfp_read_bayer_hires), &g_bayer_job))
         g_geometry_shot.source_read = 2u;
 #ifdef FPL_STILL_SCORE
-    /* Replace two developer pointer diagnostics, never the photo. */
-    uint32_t score = g_fused_grid ?
+    g_still_score = g_fused_grid ?
         fpl_hdr_call_preserving_vfp(to_cached_fn(fpl_still_score), j->hdr_u16) : 65535u;
-    fpl_plugin_diag[19] = ((g_geometry_shot.source_sequence & 65535u) << 16) | score;
-    fpl_plugin_diag[18] = 0x31534650u; /* PFS1 */
 #endif
 #ifdef FPL_HDR_TELEMETRY
     g_hdr_us = fw_micros() - started;
@@ -1342,10 +1348,8 @@ static void cb_encoder(uint32_t r4_obj, uint32_t r0_status, uint32_t native_stac
 
     fpl_plugin_diag[16] = total_w | (total_h << 16);
     fpl_plugin_diag[17] = crop_w | (crop_h << 16);
-#ifndef FPL_STILL_SCORE
     fpl_plugin_diag[18] = yuv_cpu;
     fpl_plugin_diag[19] = jpeg_buf;
-#endif
 
     probe_log(7u, total_w | (total_h << 16), crop_w | (crop_h << 16), yuv_cpu, jpeg_buf);
 

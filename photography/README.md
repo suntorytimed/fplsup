@@ -110,12 +110,20 @@ For a separate experimental STILL capture diagnostic, build from the root:
 This produces a standalone FPM1 HDR variant for integration testing. It is
 not an SD card package. Do not replace HDR.BIN with the FPM or run two HDR
 owners. The default HDR build is unchanged. The opt-in profile repurposes
-developer diagnostic words 18 and 19 for PFS1 and a packed sequence/score.
+the context and task fields in the saved GEO1 v4 diagnostic copy for PFS1
+and the center score. The live task and context remain unchanged.
 On a compatible resident with this variant active, use
 `python3 usb/modules.py --still-score` in Camera Control after an HDR shot.
-Only a new sequence indicates a new measurement. Shots bypassing the
+Only a new publication counter indicates a new measurement. Shots bypassing the
 geometry callback can leave the previous result. A null result means no
 usable fused grid or a black patch. The score is a Q12 brightness-normalized
 gradient RMS on the center 32 by 32 of the 2384 by 1584 Bayer-derived grid.
 It does not drive the lens, change image samples or measure PDAF confidence.
 Hardware timing and the complete on-camera capture path remain unverified.
+
+For the single-selection ZIP builder, add `--still-score` to the existing
+`release/build_preview.py --selection` invocation with the normal menu,
+firmware and LUT inputs. Requires HDR and developer USB. The HDR owner
+starts separately from the display module. Do not stop or replace the
+display module to update the HDR owner. The stock v4 capture report is
+available through `usb/modules.py --hdr-geometry` without the new score.

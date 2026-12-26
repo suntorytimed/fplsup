@@ -256,7 +256,7 @@ def lut_preflight(link, build, timeout):
 
 
 HDR_GEOMETRY_OFFSET = 680
-HDR_GEOMETRY_SIZES = {1: (4 + 52) * 4, 2: (4 + 57) * 4}
+HDR_GEOMETRY_SIZES = {1: (4 + 52) * 4, 2: (4 + 57) * 4, 4: (4 + 67) * 4}
 
 
 def decode_hdr_geometry(data):
@@ -307,37 +307,36 @@ def decode_hdr_geometry(data):
         "table_b": {"control": words[39], "entries": list(struct.unpack_from("<24H", data, 16 + 40 * 4))}
                    if b else None,
     }
-    if version == 2:
-        alignment, micros, raw_w, raw_h, publication = struct.unpack_from("<5I", data, 16 + 52 * 4)
+    if version in (2, 4):
+        alignment, micros, raw_w, raw_h = struct.unpack_from("<4I", data, 16 + 52 * 4)
+        publication, = struct.unpack_from("<I", data, len(data) - 4)
         states = ("missing-tables", "applied", "identity", "unsupported-profile")
         if alignment >= len(states) or not publication or publication % 2:
             raise ValueError("Unexpected alignment status or incomplete diagnostic snapshot")
         report.update(alignment=states[alignment], alignment_us=micros, raw_size=[raw_w, raw_h])
+    if version == 4:
+        report.update(publication=publication)
+        if words[4] == 0x31534650:
+            if words[5] > 65535:
+                raise ValueError("Invalid center score")
+            report["center_sharpness"] = None if words[5] == 65535 else words[5] / 4096
     return report
 
 
 def still_score_report(link):
-    windows = diagnostic_windows(link)
-    if len(windows) != 4:
-        raise RuntimeError("No running module snapshot")
-    base, size = windows[-1]
-    if size < 656 or read_span(link, CMD_READ_WINDOW, base, 4) != b"ULG1":
-        raise RuntimeError("Missing event snapshot")
-    start = base + 132 * 4
-    if read_span(link, CMD_READ_WINDOW, start, 4) != b"FHMD":
-        raise RuntimeError("No module diagnostic header")
-    tag, packed = struct.unpack("<4sI", read_span(link, CMD_READ_WINDOW, start+72, 8))
-    if tag != b"PFS1":
-        raise RuntimeError("No scored capture from the still-score module")
-    q = packed & 65535
-    return {"sequence_mod_65536": packed >> 16,
-            "center_sharpness": None if q == 65535 else q / 4096}
+    report = hdr_geometry_report(link)
+    if "center_sharpness" not in report:
+        raise RuntimeError("No saved capture from the still-score module")
+    return {k: report[k] for k in ("filename", "publication", "center_sharpness")}
 
 
 def hdr_geometry_report(link):
     windows = diagnostic_windows(link)
     base, size = windows[-1]
+    # v4 may be followed by the 192-byte photo zoom extension.
     report_size = size - HDR_GEOMETRY_OFFSET
+    if report_size == HDR_GEOMETRY_SIZES[4] + 192:
+        report_size -= 192
     if (len(windows) != 4 or report_size not in HDR_GEOMETRY_SIZES.values() or
             read_span(link, CMD_READ_WINDOW, base, 4) != b"ULG1"):
         raise RuntimeError("The camera is not running the HDR geometry diagnostic package")
