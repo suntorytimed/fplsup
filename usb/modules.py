@@ -560,6 +560,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--status", action="store_true")
+    action.add_argument("--photo-status", action="store_true",
+                        help="Read plugin status, live GUI page and display diagnostics as JSON")
     action.add_argument("--boot-timing", action="store_true",
                         help="Read the resident startup phases over USB")
     action.add_argument("--hdr-geometry", action="store_true",
@@ -612,6 +614,16 @@ def main():
                 raise RuntimeError("The camera's resident USB interface is unavailable")
             usb.util.claim_interface(device, 0)
             link = Link(device)
+            if args.photo_status:
+                used, state, _, error = status(link)
+                report = dict(slots_used=used, top_state=state, plugin_error=error)
+                for name, read in (("gui", gui_page_report), ("display", display_report)):
+                    try:
+                        report[name] = read(link)
+                    except RuntimeError as exc:
+                        report[name + "_error"] = str(exc)
+                print(json.dumps(report, indent=2))
+                return
             if args.boot_timing:
                 print(json.dumps(boot_timing_report(link), indent=2))
                 return

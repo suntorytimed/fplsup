@@ -74,3 +74,11 @@ units and normalized confidence. Output fields are frames, track decisions,
 direction reversals, reacquisition requests and milliseconds to first track
 (zero if never). Replays do not model lens response. The baseline is the
 earlier prototype and cannot establish improvement over Sigma firmware.
+
+## Connected camera check
+
+With the developer package running in Camera Control mode and PyUSB plus
+libusb installed, run `python3 usb/modules.py --photo-status` from the checkout.
+This reads plugin status and the resident GUI and display reports. Optional
+report errors are included in the JSON. A stills page does not identify AF
+mode, focus confidence or sensor data. This command never loads a module.
