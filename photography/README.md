@@ -183,3 +183,8 @@ units, with a pre-request position at zero. The analyzer ignores changes
 under 10 units relative to the last accepted position. Motion timestamps
 are host observation times, not confirmation of optical focus. The remote
 AF request does not report whether it uses AF-C, PDAF or CDAF.
+
+Use `/tmp/fpl-lens --observe > /tmp/passive.csv` for eight seconds of lens
+position sampling without sending AF start or stop. Compare an idle trace
+with one using a physical shutter half-press. A flat trace alone cannot
+distinguish an already focused subject from disabled body controls.

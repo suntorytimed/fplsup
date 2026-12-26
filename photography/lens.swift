@@ -13,6 +13,7 @@ final class Lens: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate {
     var focusing = false
     var closing = false
     let autofocus = CommandLine.arguments.dropFirst().elementsEqual(["--af"])
+    let observe = CommandLine.arguments.dropFirst().elementsEqual(["--observe"])
     var t0 = 0.0
     func deviceBrowser(_ browser: ICDeviceBrowser, didAdd device: ICDevice, moreComing: Bool) {
         guard camera == nil, device.usbVendorID == 0x1003, device.usbProductID == 0xc442,
@@ -58,8 +59,8 @@ final class Lens: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate {
                 self.request(0x9413) { accepted,_,_ in
                     if accepted && !self.closing { self.sample() } else { self.finish() }
                 }
-            } else if self.samples >= (self.autofocus ? 201 : 5) ||
-                        ProcessInfo.processInfo.systemUptime-self.t0 >= 2 {
+            } else if (!self.observe && self.samples >= (self.autofocus ? 201 : 5)) ||
+                        ProcessInfo.processInfo.systemUptime-self.t0 >= (self.observe ? 8 : 2) {
                 self.success = true
                 self.finish()
             } else {
@@ -101,6 +102,10 @@ final class Lens: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate {
     func cameraDevice(_ camera: ICCameraDevice, didCompleteDeleteFilesWithError error: Error?) {}
 }
 let lens = Lens()
+if CommandLine.arguments.count > 1 && !lens.autofocus && !lens.observe {
+    print("Usage: lens [--observe | --af]")
+    exit(2)
+}
 lens.browser.delegate = lens
 lens.browser.start()
 while lens.result == nil && ProcessInfo.processInfo.systemUptime-lens.started<12 {
