@@ -66,7 +66,7 @@ This lets slow drift break lock without following alternating noise.
 
 For a single subject trace, compile from the repository root:
 
-    cc -std=c11 photography/photo.c photography/replay.c -lm -o /tmp/fpl-replay
+    cc -std=c11 photography/focus.c photography/replay.c -lm -o /tmp/fpl-replay
     /tmp/fpl-replay < trace.csv
 
 Supply headerless rows of elapsed milliseconds, signed error in tolerance
@@ -82,3 +82,13 @@ libusb installed, run `python3 usb/modules.py --photo-status` from the checkout.
 This reads plugin status and the resident GUI and display reports. Optional
 report errors are included in the JSON. A stills page does not identify AF
 mode, focus confidence or sensor data. This command never loads a module.
+
+## ARM focus tests
+
+Install unicorn and pyelftools in a Python virtual environment with clang
+on PATH. Run `python3 photography/test_arm.py` from the checkout root.
+It compiles focus.c without a C library for the display and HDR ARM build
+profiles, then exercises the softfp calling convention under emulation.
+Tests assume VFP enabled. They do not establish which task can use VFP on
+camera, expose AF measurements, or send commands to a lens. The object files
+are temporary and are not loadable fpLSup modules.

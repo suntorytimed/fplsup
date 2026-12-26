@@ -6,7 +6,8 @@ trap 'rm -rf "$work"' EXIT
 printf 'version,scenario,frames,track,reversals,searches,first_track_ms\n'
 for version in b15b705 current; do
     if [ "$version" = current ]; then
-        cp photo.c photo.h "$work/"
+        cp photo.h "$work/"
+        cp focus.c "$work/photo.c"
     else
         for f in photo.c photo.h; do git show "$version:photography/$f" > "$work/$f"; done
     fi
